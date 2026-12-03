@@ -1,0 +1,20 @@
+[package]
+name = "core-engine"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Mesin inti penerjemah subtitle gambar realtime 100% offline (OCR, translate, cache, pipeline)."
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+thiserror = { workspace = true }
+
+# Backend AI opsional
+ort = { workspace = true, optional = true }
+ct2rs = { workspace = true, optional = true }
+
+[features]
+default = ["mock-ai"]
+mock-ai = []
+rapid-ocr = ["dep:ort"]          # RapidOCR via ONNX Runtime
+local-translate = ["dep:ct2rs"]  # OPUS-MT / NLLB via CTranslate2

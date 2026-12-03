@@ -1,0 +1,19 @@
+[package]
+name = "android-ffi"
+version = "0.1.0"
+edition = "2021"
+description = "Jembatan UniFFI (Kotlin) untuk mesin penerjemah subtitle offline di Android."
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "subtitle_ffi"
+
+[dependencies]
+core-engine = { path = "../core-engine" }
+uniffi = { workspace = true }
+
+[features]
+default = []
+rapid-ocr = ["core-engine/rapid-ocr"]
+local-translate = ["core-engine/local-translate"]

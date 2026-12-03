@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = ["crates/core-engine", "crates/android-ffi"]
+
+[workspace.dependencies]
+thiserror = "2"
+uniffi = "0.28"
+
+# Backend AI opsional (diaktifkan lewat feature)
+ort = "2.0.0-rc.9"
+ct2rs = "0.9"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[profile.dev.package."*"]
+opt-level = 3
