@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Foreground service untuk menangkap layar selama aplikasi di background. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <!-- Overlay subtitle di atas aplikasi lain. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Notifikasi foreground service (Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Tidak ada RECORD_AUDIO: aplikasi ini hanya menangkap gambar layar. -->
+
+    <application
+        android:allowBackup="false"
+        android:label="Subtitle Overlay"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SubtitleOverlay">
+
+        <!-- Activity utama: minta izin, pilih bahasa, start/stop. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Foreground service: MediaProjection + ImageReader + pipeline FFI. -->
+        <service
+            android:name=".ScreenCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- Service overlay subtitle selalu di atas (floating). -->
+        <service
+            android:name=".OverlayService"
+            android:exported="false" />
+
+    </application>
+
+</manifest>

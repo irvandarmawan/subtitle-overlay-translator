@@ -35,7 +35,7 @@ subtitle-overlay-translator/
 ├── crates/
 │   ├── core-engine/                # mesin inti Rust
 │   │   └── src/
-│   │       ├── lib.rs              # re-exports + doc pipeline
+│   │       ├── lib.rs              # re-exports + forbid(unsafe_code)
 │   │       ├── types.rs            # SubtitleResult, OcrResult, EngineError
 │   │       ├── config.rs           # EngineConfig
 │   │       ├── ocr/mod.rs          # trait OcrEngine + MockOcrEngine
@@ -44,8 +44,23 @@ subtitle-overlay-translator/
 │   │       └── pipeline.rs         # Pipeline: frame → SubtitleResult
 │   └── android-ffi/                # UniFFI binding untuk Kotlin
 │       └── src/lib.rs              # FfiSubtitle + SubtitleTranslator
-├── models/                         # model .onnx (tidak di-commit)
-└── android/                        # app Android (Kotlin) — fase berikutnya
+├── android/                        # app Android (Kotlin)
+│   ├── app/
+│   │   ├── build.gradle.kts        # namespace com.subtitleoverlay, minSdk 29
+│   │   ├── proguard-rules.pro      # keep JNA + uniffi.subtitle_ffi
+│   │   └── src/main/
+│   │       ├── AndroidManifest.xml # FOREGROUND_SERVICE_MEDIA_PROJECTION + SYSTEM_ALERT_WINDOW
+│   │       ├── java/com/subtitleoverlay/
+│   │       │   ├── MainActivity.kt          # UI: pilih bahasa, start/stop
+│   │       │   ├── ScreenCaptureService.kt  # MediaProjection + ImageReader + crop 15%
+│   │       │   ├── OverlayService.kt        # blur subtitle asli + render terjemahan
+│   │       │   ├── NativeBridge.kt          # wrapper UniFFI + doc generate binding
+│   │       │   └── IntentKeys.kt            # konstanta Intent antar service
+│   │       └── res/values/themes.xml
+│   ├── settings.gradle.kts
+│   ├── build.gradle.kts
+│   └── gradle/wrapper/gradle-wrapper.properties
+└── models/                         # model .onnx (tidak di-commit)
 ```
 
 ## Arsitektur Pipeline
@@ -147,13 +162,53 @@ if (result.changed) {
 }
 ```
 
+## App Android
+
+```
+android/
+├── settings.gradle.kts             rootProject.name = "SubtitleOverlayTranslator"
+├── build.gradle.kts                AGP 8.5.2 + Kotlin 1.9.24
+├── gradle.properties
+├── gradle/wrapper/gradle-wrapper.properties   Gradle 8.7
+└── app/
+    ├── build.gradle.kts            namespace com.subtitleoverlay, minSdk 29, arm64-v8a + x86_64
+    ├── proguard-rules.pro          keep JNA + uniffi.subtitle_ffi
+    └── src/main/
+        ├── AndroidManifest.xml     FOREGROUND_SERVICE_MEDIA_PROJECTION + SYSTEM_ALERT_WINDOW (tanpa RECORD_AUDIO)
+        ├── java/com/subtitleoverlay/
+        │   ├── IntentKeys.kt       konstanta Intent antar service
+        │   ├── MainActivity.kt     UI programmatik: spinner bahasa, start/stop, cek izin
+        │   ├── ScreenCaptureService.kt   MediaProjection → ImageReader RGBA_8888 → crop 15% bawah → NativeBridge
+        │   ├── OverlayService.kt   overlay #CC000000 + TextView putih, TYPE_APPLICATION_OVERLAY
+        │   └── NativeBridge.kt     wrapper UniFFI + doc cara generate binding
+        └── res/values/themes.xml
+```
+
+### Build app
+
+```bash
+# 1. Build .so untuk Android (butuh NDK + cargo-ndk)
+export ANDROID_NDK_HOME=$HOME/Android/Sdk/ndk/<version>
+cargo ndk -t arm64-v8a -t x86_64 \
+  -o android/app/src/main/jniLibs \
+  build --release -p android-ffi
+
+# 2. Generate binding Kotlin (lihat doc comment di NativeBridge.kt)
+cargo run --bin uniffi-bindgen -- generate \
+  --library android/app/src/main/jniLibs/arm64-v8a/libsubtitle_ffi.so \
+  --language kotlin \
+  --out-dir android/app/src/main/java
+
+# 3. Buka folder android/ di Android Studio → Sync → Run
+```
+
 ## Roadmap
 
 - [x] Scaffold Rust core (pipeline, cache, mock backend)
 - [x] UniFFI bindings untuk Kotlin
+- [x] App Android (Kotlin): MediaProjection + Overlay + ScreenCaptureService
 - [ ] Implementasi RapidOCR backend (`ort` + ONNX)
 - [ ] Implementasi OPUS-MT backend (`ct2rs`)
-- [ ] App Android (Kotlin): MediaProjection + Overlay
 - [ ] Profiling performa di device ARM64
 - [ ] Auto-detect subtitle region (opsional)
 
