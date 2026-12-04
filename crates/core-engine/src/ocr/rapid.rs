@@ -64,9 +64,11 @@ const REC_MIN_WIDTH: usize = 10;
 
 /// Ambang batas variasi baris agar dianggap mengandung teks.
 ///
-/// Rata-rata selisih absolut antar pixel bertetangga pada satu baris harus
-/// melebihi nilai ini agar baris tersebut dianggap memuat teks.
-const LINE_VARIANCE_THRESHOLD: f32 = 6.0;
+/// Threshold variasi minimum (floor) untuk mencegah false positive dari
+/// noise halus. Threshold deteksi yang sebenarnya dihitung dinamis sebagai
+/// `mean + 0.5 * stdev` dari skor variasi semua baris (lihat
+/// [`detect_text_lines`]).
+const LINE_VARIANCE_THRESHOLD: f32 = 0.5;
 
 /// Jumlah baris kosong minimal yang memisahkan dua region teks.
 const LINE_GAP_MIN: usize = 2;
@@ -143,7 +145,7 @@ impl RapidOcrEngine {
         let rec_session = (|| -> Result<Session, String> {
             let builder = Session::builder(&env).map_err(|e| e.to_string())?;
             let mut builder = builder
-                .with_optimization_level(GraphOptimizationLevel::Level3)
+                .with_optimization_level(GraphOptimizationLevel::All)
                 .map_err(|e| e.to_string())?;
             builder
                 .commit_from_file(&rec_path)
@@ -462,11 +464,15 @@ fn row_variance(gray: &[u8], row_start: usize, width: usize) -> f32 {
 
 /// Mendeteksi region teks memakai *horizontal projection*.
 ///
-/// Setiap baris diberi skor variasi (lihat [`row_variance`]). Baris dengan
-/// skor di atas [`LINE_VARIANCE_THRESHOLD`] dianggap memuat teks. Baris yang
-/// berurutan kemudian digabung menjadi region, dan celah kecil
-/// ([`LINE_GAP_MIN`]) dijembatani agar satu baris teks tidak terpecah. Region
-/// dengan tinggi kurang dari [`MIN_REGION_HEIGHT`] dibuang.
+/// Setiap baris diberi skor variasi (lihat [`row_variance`]). Threshold
+/// deteksi dihitung dinamis sebagai `mean + 0.5 * stdev` dari skor semua
+/// baris, dengan floor [`LINE_VARIANCE_THRESHOLD`]. Pendekatan dinamis
+/// menyesuaikan diri dengan lebar frame — pada frame lebar dengan teks
+/// sempit, rata-rata variasi mengecil, tetapi threshold juga mengecil
+/// sehingga baris teks tetap terdeteksi. Baris yang berurutan kemudian
+/// digabung menjadi region, dan celah kecil ([`LINE_GAP_MIN`]) dijembatani
+/// agar satu baris teks tidak terpecah. Region dengan tinggi kurang dari
+/// [`MIN_REGION_HEIGHT`] dibuang.
 ///
 /// Mengembalikan daftar `(y_start, y_end)` dalam koordinat baris (inklusif
 /// untuk `y_start`, eksklusif untuk `y_end`).
@@ -475,9 +481,25 @@ fn detect_text_lines(gray: &[u8], width: usize, height: usize) -> Vec<(usize, us
         return Vec::new();
     }
 
-    let is_text_row: Vec<bool> = (0..height)
-        .map(|y| row_variance(gray, y * width, width) > LINE_VARIANCE_THRESHOLD)
+    // Skor variasi per baris.
+    let variances: Vec<f32> = (0..height)
+        .map(|y| row_variance(gray, y * width, width))
         .collect();
+
+    // Threshold dinamis: mean + 0.5 * stdev dari skor variasi semua baris.
+    // Pada frame lebar dengan teks sempit, rata-rata variasi mengecil karena
+    // selisih pixel terdistribusi ke seluruh lebar, tetapi threshold juga
+    // mengecil sehingga baris teks tetap terdeteksi. Floor
+    // [`LINE_VARIANCE_THRESHOLD`] mencegah false positive dari noise halus
+    // pada frame yang nyaris seragam.
+    let mean = variances.iter().sum::<f32>() / height as f32;
+    let stdev = {
+        let sq_sum: f32 = variances.iter().map(|v| (v - mean).powi(2)).sum();
+        (sq_sum / height as f32).sqrt()
+    };
+    let threshold = (mean + 0.5 * stdev).max(LINE_VARIANCE_THRESHOLD);
+
+    let is_text_row: Vec<bool> = variances.iter().map(|&v| v > threshold).collect();
 
     if !is_text_row.iter().any(|&b| b) {
         return Vec::new();

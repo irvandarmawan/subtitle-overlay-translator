@@ -34,16 +34,24 @@ subtitle-overlay-translator/
 ├── Cargo.toml                      # workspace root (resolver = "2")
 ├── crates/
 │   ├── core-engine/                # mesin inti Rust
+│   │   ├── examples/
+│   │   │   └── ocr_demo.rs         # demo OCR end-to-end (--features rapid-ocr)
 │   │   └── src/
 │   │       ├── lib.rs              # re-exports + forbid(unsafe_code)
 │   │       ├── types.rs            # SubtitleResult, OcrResult, EngineError
 │   │       ├── config.rs           # EngineConfig
 │   │       ├── ocr/mod.rs          # trait OcrEngine + MockOcrEngine
+│   │       ├── ocr/rapid.rs        # RapidOcrEngine: ort + CTC decode + horizontal projection
 │   │       ├── translate/mod.rs    # trait TranslatorEngine + Mock + translate_if_needed
+│   │       ├── translate/ct2.rs    # CTranslate2Translator: ct2rs + OPUS-MT
 │   │       ├── cache.rs            # SubtitleCache: pixel-hash + text dedup
 │   │       └── pipeline.rs         # Pipeline: frame → SubtitleResult
 │   └── android-ffi/                # UniFFI binding untuk Kotlin
 │       └── src/lib.rs              # FfiSubtitle + SubtitleTranslator
+├── scripts/
+│   └── download_models.sh         # download PP-OCRv4 + dictionary + ONNX Runtime
+├── tests/                         # gambar uji PNG untuk demo OCR
+├── models/                         # model .onnx + .so (tidak di-commit, via download_models.sh)
 ├── android/                        # app Android (Kotlin)
 │   ├── app/
 │   │   ├── build.gradle.kts        # namespace com.subtitleoverlay, minSdk 29
@@ -122,6 +130,44 @@ Semua backend AI bersifat **opsional**. Default hanya `mock-ai`.
 # OCR RapidOCR + terjemahan lokal
 cargo build --features rapid-ocr,local-translate
 ```
+
+> **Catatan:** `local-translate` butuh `cmake` terinstall (`ct2rs` → `sentencepiece-sys`).
+> Install dengan `sudo apt install cmake` sebelum build.
+
+## Demo OCR End-to-End
+
+Validasi pipeline OCR dengan model PP-OCRv4 asli pada gambar uji:
+
+```bash
+# 1. Download model + ONNX Runtime (~27MB total)
+./scripts/download_models.sh
+
+# 2. Jalankan demo pada gambar uji
+cargo run --example ocr_demo --features rapid-ocr -- tests/test_frame.png models
+```
+
+Output:
+
+```
+Image:   tests/test_frame.png (1280x720)
+Crop:    1280x108 (bottom 15%)
+OCR:     "HelloWorld"  confidence=0.9254
+Timing:  init=130ms  ocr=269ms  total=399ms
+```
+
+Hasil pengujian pada semua gambar uji:
+
+| Gambar | Ukuran | Hasil OCR | Confidence |
+|---|---|---|---|
+| test_text.png | 640x100 | `HelloWorld` ✅ | 0.9563 |
+| test_wide640.png | 640x108 | `HelloWorld` ✅ | 0.9497 |
+| test_wide.png | 1280x108 | `HelloWorld` ✅ | 0.9254 |
+| test_frame.png | 1280x720 (crop 108) | `HelloWorld` ✅ | 0.9254 |
+
+> Threshold deteksi teks bersifat **dinamis** (`mean + 0.5×stdev` dari skor
+> variasi semua baris), menyesuaikan diri dengan lebar frame. Threshold fixed
+> sebelumnya gagal pada gambar lebar (1280px) karena rata-rata variance
+> ter-dilute oleh banyak pixel background.
 
 ## API Rust (core-engine)
 
@@ -209,6 +255,7 @@ cargo run --bin uniffi-bindgen -- generate \
 - [x] App Android (Kotlin): MediaProjection + Overlay + ScreenCaptureService
 - [x] Implementasi RapidOCR backend (`ort` + ONNX) — CTC decode, horizontal projection
 - [x] Implementasi OPUS-MT backend (`ct2rs`) — CTranslate2 translate_batch
+- [x] Validasi end-to-end OCR — PP-OCRv4, 4 gambar uji, dynamic threshold fix
 - [ ] Profiling performa di device ARM64
 - [ ] Auto-detect subtitle region (opsional)
 
