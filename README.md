@@ -169,6 +169,32 @@ Hasil pengujian pada semua gambar uji:
 > sebelumnya gagal pada gambar lebar (1280px) karena rata-rata variance
 > ter-dilute oleh banyak pixel background.
 
+## Demo Translasi End-to-End (EN→ID)
+
+Setelah mengunduh model OPUS‑MT, pipeline dapat mengubah teks OCR menjadi bahasa Indonesia.
+
+```bash
+# 1. Unduh model terjemahan (~78 MB)
+./scripts/download_translation_model.sh
+
+# 2. Jalankan demo OCR + terjemahan (aktifkan fitur local-translate)
+cargo run --example ocr_demo --features rapid-ocr,local-translate -- tests/test_frame.png models
+```
+
+Output contoh (terjemahan dapat bervariasi):
+
+```
+Image:   tests/test_frame.png (1280x720)
+Crop:    1280x108 (bottom 15%)
+OCR:     "HelloWorld"  confidence=0.9254
+Translate: "Halo dunia"  confidence=0.88
+Timing:  init=130ms  ocr=269ms  translate=85ms  total=484ms
+```
+
+> **Catatan:** `local-translate` membutuhkan `cmake` (sudah terpasang) dan model
+> terjemahan di folder `models/translate`. Jika folder belum ada, jalankan
+> `scripts/download_translation_model.sh` sebelum build.
+
 ## API Rust (core-engine)
 
 ```rust
