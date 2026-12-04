@@ -2,6 +2,14 @@
 //!
 //! Modul ini menyediakan trait [`TranslatorEngine`] serta helper
 //! [`translate_if_needed`] yang memutuskan kapan terjemahan boleh dilewati.
+//! Backend terjemahan asli ([`CTranslate2Translator`]) tersedia bila fitur
+//! `local-translate` diaktifkan.
+
+#[cfg(feature = "local-translate")]
+mod ct2;
+
+#[cfg(feature = "local-translate")]
+pub use ct2::CTranslate2Translator;
 
 use crate::types::EngineError;
 
@@ -72,43 +80,4 @@ pub fn translate_if_needed(
     // tetap perlu diterjemahkan.
     let result = translator.translate(text, source_lang, target_lang)?;
     Ok((result, false))
-}
-
-/// Stub penerjemah CTranslate2 (OPUS-MT / NLLB).
-///
-/// Placeholder untuk fase berikutnya; semua operasi mengembalikan
-/// [`EngineError::BackendUnavailable`].
-#[cfg(feature = "local-translate")]
-#[derive(Debug, Clone)]
-pub struct CTranslate2Translator {
-    /// Direktori model CTranslate2 (belum dipakai pada stub ini).
-    pub model_dir: std::path::PathBuf,
-}
-
-#[cfg(feature = "local-translate")]
-impl CTranslate2Translator {
-    /// Membuat instance stub dengan direktori model tertentu.
-    pub fn new(model_dir: impl Into<std::path::PathBuf>) -> Self {
-        Self {
-            model_dir: model_dir.into(),
-        }
-    }
-}
-
-#[cfg(feature = "local-translate")]
-impl TranslatorEngine for CTranslate2Translator {
-    fn translate(
-        &mut self,
-        _text: &str,
-        _source_lang: &str,
-        _target_lang: &str,
-    ) -> Result<String, EngineError> {
-        Err(EngineError::BackendUnavailable(
-            "CTranslate2 not yet implemented".to_string(),
-        ))
-    }
-
-    fn backend_name(&self) -> &'static str {
-        "ctranslate2"
-    }
 }

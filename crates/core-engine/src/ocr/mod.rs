@@ -2,7 +2,14 @@
 //!
 //! Modul ini menyediakan trait [`OcrEngine`] yang diabstraksi dari backend
 //! nyata. Untuk fase scaffold, [`MockOcrEngine`] digunakan agar pipeline bisa
-//! diuji tanpa model AI.
+//! diuji tanpa model AI. Backend OCR asli ([`RapidOcrEngine`]) tersedia bila
+//! fitur `rapid-ocr` diaktifkan.
+
+#[cfg(feature = "rapid-ocr")]
+mod rapid;
+
+#[cfg(feature = "rapid-ocr")]
+pub use rapid::RapidOcrEngine;
 
 pub use crate::types::OcrResult;
 
@@ -97,44 +104,5 @@ impl OcrEngine for MockOcrEngine {
 
     fn backend_name(&self) -> &'static str {
         "mock"
-    }
-}
-
-/// Stub backend RapidOCR berbasis ONNX Runtime.
-///
-/// Placeholder untuk fase berikutnya; semua operasi mengembalikan
-/// [`EngineError::BackendUnavailable`].
-#[cfg(feature = "rapid-ocr")]
-#[derive(Debug, Clone)]
-pub struct RapidOcrEngine {
-    /// Direktori model ONNX (belum dipakai pada stub ini).
-    pub model_dir: std::path::PathBuf,
-}
-
-#[cfg(feature = "rapid-ocr")]
-impl RapidOcrEngine {
-    /// Membuat instance stub dengan direktori model tertentu.
-    pub fn new(model_dir: impl Into<std::path::PathBuf>) -> Self {
-        Self {
-            model_dir: model_dir.into(),
-        }
-    }
-}
-
-#[cfg(feature = "rapid-ocr")]
-impl OcrEngine for RapidOcrEngine {
-    fn recognize(
-        &mut self,
-        _pixels: &[u8],
-        _width: u32,
-        _height: u32,
-    ) -> Result<OcrResult, EngineError> {
-        Err(EngineError::BackendUnavailable(
-            "RapidOCR not yet implemented".to_string(),
-        ))
-    }
-
-    fn backend_name(&self) -> &'static str {
-        "rapid-ocr"
     }
 }

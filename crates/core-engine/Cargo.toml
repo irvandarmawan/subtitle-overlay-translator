@@ -16,5 +16,5 @@ ct2rs = { workspace = true, optional = true }
 [features]
 default = ["mock-ai"]
 mock-ai = []
-rapid-ocr = ["dep:ort"]          # RapidOCR via ONNX Runtime
-local-translate = ["dep:ct2rs"]  # OPUS-MT / NLLB via CTranslate2
+rapid-ocr = ["dep:ort"]                      # RapidOCR via ONNX Runtime
+local-translate = ["dep:ct2rs"]              # OPUS-MT / NLLB via CTranslate2

@@ -207,8 +207,8 @@ cargo run --bin uniffi-bindgen -- generate \
 - [x] Scaffold Rust core (pipeline, cache, mock backend)
 - [x] UniFFI bindings untuk Kotlin
 - [x] App Android (Kotlin): MediaProjection + Overlay + ScreenCaptureService
-- [ ] Implementasi RapidOCR backend (`ort` + ONNX)
-- [ ] Implementasi OPUS-MT backend (`ct2rs`)
+- [x] Implementasi RapidOCR backend (`ort` + ONNX) — CTC decode, horizontal projection
+- [x] Implementasi OPUS-MT backend (`ct2rs`) — CTranslate2 translate_batch
 - [ ] Profiling performa di device ARM64
 - [ ] Auto-detect subtitle region (opsional)
 

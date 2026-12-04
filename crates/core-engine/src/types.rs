@@ -47,6 +47,11 @@ pub enum EngineError {
     #[error("frame tidak valid: {0}")]
     InvalidFrame(String),
 
+    /// Berkas model AI (ONNX / CTranslate2) atau kamus pendukungnya tidak
+    /// ditemukan pada direktori yang diberikan.
+    #[error("berkas model tidak ditemukan: {0}")]
+    ModelNotFound(String),
+
     /// Backend AI belum tersedia / belum diimplementasikan.
     #[error("backend tidak tersedia: {0}")]
     BackendUnavailable(String),

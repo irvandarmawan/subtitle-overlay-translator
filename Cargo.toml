@@ -7,7 +7,9 @@ thiserror = "2"
 uniffi = "0.28"
 
 # Backend AI opsional (diaktifkan lewat feature)
-ort = "2.0.0-rc.9"
+# ort: load-dynamic = ONNX Runtime dimuat saat runtime via dlopen, hindari
+# feature "download" yang menarik reqwest → openssl-sys (butuh libssl-dev).
+ort = { version = "2.0.0-rc.9", default-features = false, features = ["load-dynamic"] }
 ct2rs = "0.9"
 
 [profile.release]

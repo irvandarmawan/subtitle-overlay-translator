@@ -14,9 +14,9 @@
 //! - **Text Cache** memakai ulang terjemahan bila teks OCR sama.
 //! - **Translate** dilewati untuk teks kosong atau bahasa sumber = tujuan.
 //!
-//! Pada fase scaffold ini, backend OCR dan terjemahan masih berupa mock.
-//! Backend nyata (RapidOCR, CTranslate2) disediakan sebagai stub di balik
-//! feature flag `rapid-ocr` dan `local-translate`.
+//! Pada fase scaffold ini, backend OCR dan terjemahan bawaan masih berupa mock.
+//! Backend nyata ([`RapidOcrEngine`] dan [`CTranslate2Translator`]) tersedia di
+//! balik feature flag `rapid-ocr` dan `local-translate`.
 
 #![forbid(unsafe_code)]
 #![warn(missing_debug_implementations)]
@@ -33,6 +33,12 @@ pub use ocr::{MockOcrEngine, OcrEngine, OcrResult};
 pub use pipeline::Pipeline;
 pub use translate::{translate_if_needed, MockTranslatorEngine, TranslatorEngine};
 pub use types::{EngineError, SubtitleResult};
+
+#[cfg(feature = "rapid-ocr")]
+pub use ocr::RapidOcrEngine;
+
+#[cfg(feature = "local-translate")]
+pub use translate::CTranslate2Translator;
 
 /// Versi crate ini, diambil dari metadata `Cargo.toml`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
