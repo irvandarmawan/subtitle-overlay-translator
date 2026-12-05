@@ -103,7 +103,64 @@ subtitle-overlay-translator/
 ## Prasyarat
 
 - **Rust** stable 1.80+: <https://rustup.rs>
-- Android NDK + `cargo-ndk` (untuk build `.so` ARM64)
+- Android NDK + `cargo-ndk` (untuk build `.so` ARM64/x86_64)
+
+### Setup Windows (untuk build Android)
+
+```powershell
+# 1. Install Rust (stable) + target Android
+rustup target add aarch64-linux-android x86_64-linux-android
+
+# 2. Install cargo-ndk
+cargo install cargo-ndk
+
+# 3. Install Android NDK r27b+ via SDK Manager (Android Studio → SDK Tools)
+#    atau pakai: sdkmanager --install "ndk;27.2.12479018"
+#    Set variabel lingkungan (contoh via setx):
+setx ANDROID_NDK_HOME "C:\Users\%USERNAME%\AppData\Local\Android\sdk\ndk\27.2.12479018"
+setx ANDROID_NDK "C:\Users\%USERNAME%\AppData\Local\Android\sdk\ndk\27.2.12479018"
+setx ANDROID_NDK_ROOT "C:\Users\%USERNAME%\AppData\Local\Android\sdk\ndk\27.2.12479018"
+setx ANDROID_HOME "C:\Users\%USERNAME%\AppData\Local\Android\sdk"
+
+# 4. (Jika perlu) Perbaiki symlink clang/clang++ di NDK agar tidak "Exec format error"
+#    jalankan di PowerShell sebagai Administrator di folder:
+#    %ANDROID_NDK_HOME%\toolchains\llvm\prebuilt\windows-x86_64\bin\
+#    Remove-Item clang, clang++
+#    New-Item -ItemType SymbolicLink -Path clang -Target aarch64-linux-android30-clang
+#    New-Item -ItemType SymbolicLink -Path clang++ -Target aarch64-linux-android30-clang++
+
+# 5. Build .so untuk kedua ABI (arm64-v8a + x86_64), fitur rapid-ocr,local-translate
+#    Jalankan di root repo:
+$env:CMAKE_GENERATOR = "MinGW Makefiles"
+$env:CMAKE_MAKE_PROGRAM = "C:\MinGW\bin\mingw32-make.exe"
+$env:CMAKE_TOOLCHAIN_FILE = "$env:ANDROID_NDK_HOME\build\cmake\android.toolchain.cmake"
+
+cargo ndk -t arm64-v8a -P 21 -o android/src/main/jniLibs build -p android-ffi --features rapid-ocr,local-translate
+cargo ndk -t x86_64 -P 21 -o android/src/main/jniLibs build -p android-ffi --features rapid-ocr,local-translate
+
+# Hasil:
+#   android/src/main/jniLibs/arm64-v8a/libsubtitle_ffi.so
+#   android/src/main/jniLibs/x86_64/libsubtitle_ffi.so
+
+# 6. Generate binding Kotlin UniFFI (butuh uniffi-bindgen v0.28.3)
+#    Dari source uniffi-rs tag v0.28.3, build CLI lalu:
+uniffi-bindgen generate src:android-ffi --language kotlin --out-dir android/app/src/main/java/uniffi --features rapid-ocr,local-translate --metadata-no-deps
+# Hasil: android/app/src/main/java/uniffi/uniffi/subtitle_ffi/subtitle_ffi.kt
+
+# 7. Buat android/local.properties (jika belum ada) dengan path SDK:
+#    sdk.dir=C:/Users/<USERNAME>/AppData/Local/Android/sdk
+
+# 8. Build APK debug:
+cd android
+./gradlew assembleDebug
+# Hasil APK: android/app/build/outputs/apk/debug/app-debug.apk
+
+# 9. (Opsional) Commit & push semua perbaikan build:
+git commit -m "Fix Android build"
+git push origin main
+```
+
+> **Catatan Windows:** `cargo-ndk` / `cmake` di Windows perlu `CMAKE_GENERATOR="MinGW Makefiles"` dan `CMAKE_MAKE_PROGRAM` yang menunjuk ke `mingw32-make.exe`. Jika build gagal karena `/EHsc` flag dari clang++, pastikan patch di `ct2rs-0.9.22/build.rs` hanya menerapkan `/EHsc` saat `CARGO_CFG_TARGET_ENV=="msvc"`.
 
 ## Setup Cepat
 
