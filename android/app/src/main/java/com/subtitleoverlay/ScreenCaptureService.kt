@@ -79,7 +79,8 @@ class ScreenCaptureService : Service() {
 
         val projectionData: Intent? = intent?.getParcelableExtra(IntentKeys.EXTRA_RESULT_DATA)
         val resultCode =
-            intent?.getIntExtra(IntentKeys.EXTRA_RESULT_CODE, RESULT_CANCELED) ?: RESULT_CANCELED
+            intent?.getIntExtra(IntentKeys.EXTRA_RESULT_CODE, android.app.Activity.RESULT_CANCELED)
+                ?: android.app.Activity.RESULT_CANCELED
         if (projectionData == null || resultCode != android.app.Activity.RESULT_OK) {
             Log.e(TAG, "Data proyeksi kosong/invalid")
             stopSelf()

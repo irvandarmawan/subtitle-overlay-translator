@@ -5,9 +5,27 @@
 
 use std::sync::Mutex;
 
+use std::fmt;
+
 use core_engine::{EngineConfig, Pipeline, SubtitleResult};
 
 uniffi::setup_scaffolding!();
+
+/// Error tipe yang bisa dilewatkan UniFFI ke Kotlin.
+#[derive(Debug, uniffi::Error)]
+pub enum FfiError {
+    Internal(String),
+    MutexPoisoned,
+}
+
+impl fmt::Display for FfiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FfiError::Internal(msg) => write!(f, "{}", msg),
+            FfiError::MutexPoisoned => write!(f, "mutex pipeline terkunci (poisoned)"),
+        }
+    }
+}
 
 /// Hasil subtitle yang dikirim ke sisi Kotlin.
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -54,7 +72,7 @@ impl SubtitleTranslator {
         target_lang: String,
         source_lang: String,
         model_dir: String,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, FfiError> {
         let config = EngineConfig {
             target_lang,
             source_lang,
@@ -72,23 +90,23 @@ impl SubtitleTranslator {
         pixels: Vec<u8>,
         width: u32,
         height: u32,
-    ) -> Result<FfiSubtitle, String> {
+    ) -> Result<FfiSubtitle, FfiError> {
         let mut pipeline = self
             .inner
             .lock()
-            .map_err(|_| "mutex pipeline terkunci (poisoned)".to_string())?;
+            .map_err(|_| FfiError::MutexPoisoned)?;
         pipeline
             .process_frame(&pixels, width, height)
             .map(FfiSubtitle::from)
-            .map_err(|e| e.to_string())
+            .map_err(|e| FfiError::Internal(e.to_string()))
     }
 
     /// Melepaskan sumber daya pipeline.
-    pub fn release(&self) -> Result<(), String> {
+    pub fn release(&self) -> Result<(), FfiError> {
         let mut pipeline = self
             .inner
             .lock()
-            .map_err(|_| "mutex pipeline terkunci (poisoned)".to_string())?;
+            .map_err(|_| FfiError::MutexPoisoned)?;
         pipeline.shutdown();
         Ok(())
     }

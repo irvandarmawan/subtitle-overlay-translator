@@ -94,7 +94,7 @@ object NativeBridge {
         val active = translator ?: return null
         return try {
             active.processFrame(
-                pixels.toUByteList(),
+                pixels,
                 width.toUInt(),
                 height.toUInt(),
             )
@@ -109,13 +109,6 @@ object NativeBridge {
         val active = translator ?: return
         translator = null
         runCatching { active.release() }
-            .onFailure { Log.w(TAG, "release error: ${it.message}") }
-    }
-
-    /** Konversi cepat `ByteArray` → `List<UByte>` (tanpa interpretasi tanda). */
-    private fun ByteArray.toUByteList(): List<UByte> {
-        val out = ArrayList<UByte>(size)
-        for (b in this) out.add(b.toUByte())
-        return out
+            .onFailure { Log.w(TAG, "release error: ${it.message}" ) }
     }
 }
